@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 사과 반사 가상 실험실 (Hologram Apple Lab)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js for 3D physics optical simulation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        /* 네온 테마 스타일링 */
+        .neon-border-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+            border-color: rgba(6, 182, 212, 0.4);
+        }
+        .neon-text-rose {
+            text-shadow: 0 0 8px rgba(244, 63, 94, 0.6);
+        }
+        /* 스크롤바 디자인 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-cyan-500/30">
+
+    <!-- 상단 헤더 -->
+    <header class="border-b border-slate-900 bg-slate-900/80 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
+                    <i class="fa-solid fa-apple-whole text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-rose-400 via-cyan-400 to-blue-500 bg-clip-text text-transparent">
+                        3D 사과 반사 가상 실험실
+                    </h1>
+                    <p class="text-2xs text-slate-400 tracking-widest uppercase">Hologram Apple Reflection Physics Lab</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 text-xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                <span class="text-slate-400 font-medium">외부 오브젝트 제거 & 단일 홀로그램 정렬</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 대화형 가상 실험 공간 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- [왼쪽 영역] 컨트롤 장치 및 광학 분석 데이터 리포트 (5단) -->
+        <section class="lg:col-span-5 flex flex-col gap-5">
+            
+            <!-- 1. 제어 컨트롤러 카드 -->
+            <div class="bg-slate-900 p-5 rounded-3xl border border-slate-800 shadow-xl space-y-5">
+                <div class="border-b border-slate-800 pb-3">
+                    <span class="px-2 py-0.5 bg-rose-500/10 text-rose-400 text-3xs font-bold rounded-full border border-rose-500/20 uppercase tracking-wider">Inverted Setup</span>
+                    <h3 class="text-lg font-bold text-slate-200 mt-1.5 flex items-center">
+                        <i class="fa-solid fa-sliders text-cyan-400 mr-2"></i> 뒤집힌 피라미드 변수 제어
+                    </h3>
+                    <p class="text-2xs text-slate-400 mt-1">스마트폰 스크린 위에 꼭짓점을 바닥으로 올려놓은 실제 거치 형태로 가상 실험을 수행합니다.</p>
+                </div>
+
+                <!-- 각도 조절 장치 -->
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-semibold">
+                        <span class="text-slate-300">뒤집힌 피라미드 경사각</span>
+                        <span id="control-angle-val" class="text-rose-400 font-extrabold text-sm tracking-wide">45°</span>
+                    </div>
+                    <input type="range" id="control-angle" min="25" max="65" step="1" value="45" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-500" oninput="changePyramidAngle(this.value)">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>느슨한 경사 (25°)</span>
+                        <span class="text-emerald-500 font-extrabold text-xs">최적 반사각 (45°)</span>
+                        <span>가파른 경사 (65°)</span>
+                    </div>
+                </div>
+
+                <!-- 굴절률(IOR) 설정 -->
+                <div class="space-y-2 pt-2 border-t border-slate-800/60">
+                    <div class="flex justify-between text-xs font-semibold">
+                        <span class="text-slate-300">피라미드 고유 굴절률 (IOR)</span>
+                        <span id="control-ior-val" class="text-cyan-400 font-extrabold text-sm">1.52</span>
+                    </div>
+                    <input type="range" id="control-ior" min="1.0" max="2.4" step="0.02" value="1.52" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500" oninput="changePyramidIor(this.value)">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>진공 상태 (1.0)</span>
+                        <span>아크릴/유리 (1.5)</span>
+                        <span>다이아몬드 (2.4)</span>
+                    </div>
+                </div>
+
+                <!-- 입사광선 가시화 스위치 -->
+                <div class="flex items-center justify-between p-3 bg-slate-950 rounded-2xl border border-slate-800">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-route text-rose-500 text-xs"></i>
+                        <span class="text-xs font-bold text-slate-300">빛의 광선 경로(입사, 반사, 내부 가상 연장) 표시</span>
+                    </div>
+                    <input type="checkbox" id="ray-check" checked class="w-4 h-4 accent-rose-500 cursor-pointer" onchange="toggleRays(this.checked)">
+                </div>
+            </div>
+
+            <!-- 2. 실시간 사과 허상 분석 리포트 -->
+            <div class="bg-slate-900 p-5 rounded-3xl border border-slate-800 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h4 class="font-bold text-slate-200 text-sm flex items-center">
+                        <i class="fa-solid fa-square-poll-vertical text-cyan-400 mr-2"></i> 실시간 역방향 반사 분석
+                    </h4>
+                    <span class="px-2 py-0.5 bg-rose-500/10 text-rose-400 text-3xs font-bold rounded-md border border-rose-500/20">물리 분석</span>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                    <!-- 사과 변형 상태 -->
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80 space-y-1">
+                        <span class="text-3xs text-slate-400 uppercase tracking-wider block">피라미드 내부 사과 상태</span>
+                        <div id="apple-state-status" class="text-emerald-400 font-extrabold text-sm">피라미드 내부 정중앙 정렬</div>
+                    </div>
+
+                    <!-- 정량적 비율 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800/50 text-center">
+                            <span class="text-3xs text-slate-400 block">가로 왜곡 비율 (X/Z)</span>
+                            <span id="apple-state-x" class="text-xs font-bold text-slate-200 block mt-0.5">1.00</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800/50 text-center">
+                            <span class="text-3xs text-slate-400 block">세로 왜곡 비율 (Y)</span>
+                            <span id="apple-state-y" class="text-xs font-bold text-slate-200 block mt-0.5">1.00</span>
+                        </div>
+                    </div>
+
+                    <!-- 물리 법칙 설명 가이드라인 -->
+                    <div class="p-3 bg-gradient-to-tr from-slate-950 to-slate-900 rounded-xl border border-slate-800/60 text-2xs text-slate-400 leading-relaxed space-y-2">
+                        <p class="font-semibold text-slate-300 flex items-center text-3xs uppercase tracking-wider text-cyan-400">
+                            <i class="fa-solid fa-graduation-cap mr-1"></i> 피라미드 내부에서 맺히는 원리
+                        </p>
+                        <p>
+                            빛의 출발지인 스마트폰 액정 화면에는 단지 사과의 **평면 이미지(2D)**만 출력되고 있을 뿐입니다.
+                        </p>
+                        <p>
+                            이 평면 스크린의 빛이 거꾸로 선 피라미드 사면을 타고 들어올 때, 굴절된 광선들의 기하학적 연장선이 **피라미드 안쪽 내부의 한가운데**에서 정확하게 교차합니다. 
+                        </p>
+                        <p>
+                            이 연장선이 겹치는 부위에 마치 사과가 입체적으로 존재하는 것 같은 착시(허상)가 생성되는 것입니다.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- [오른쪽 영역] 실시간 3D 가상 광학 실험실 (7단) -->
+        <section class="lg:col-span-7 bg-slate-900 rounded-3xl border border-slate-800 p-5 shadow-xl flex flex-col justify-between min-h-[500px]">
+            <div class="flex justify-between items-center mb-3">
+                <span class="text-xs font-bold text-slate-300 tracking-wider uppercase flex items-center">
+                    <span class="w-2 h-2 rounded-full bg-rose-500 mr-2 animate-ping"></span> 3D 역피라미드 내부 사과 투영기
+                </span>
+                <span class="text-2xs text-slate-400"><i class="fa-solid fa-arrows-spin mr-1"></i>마우스/터치 드래그로 각도 회전 가능</span>
+            </div>
+
+            <!-- Three.js 3D 캔버스 하우징 -->
+            <div id="sim-canvas-box" class="w-full h-[400px] md:h-[460px] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 relative">
+                
+                <!-- 3D 그래픽 HUD 오버레이 -->
+                <div class="absolute top-4 left-4 bg-slate-900/90 border border-slate-800/80 px-3 py-2.5 rounded-xl text-3xs font-mono space-y-1.5 z-10 pointer-events-none">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-1 bg-rose-500 rounded-sm inline-block opacity-80"></span>
+                        <span class="text-slate-300 font-bold">액정 스크린 발광 포인트 (2D)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 bg-cyan-400 rounded-sm inline-block opacity-80 animate-pulse"></span>
+                        <span class="text-slate-300 font-bold">피라미드 안 가상 3D 사과</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="border-t-2 border-dashed border-slate-500 w-4 inline-block"></span>
+                        <span class="text-slate-400 font-bold">내부 착시 연장선 (가상)</span>
+                    </div>
+                </div>
+
+                <div class="absolute top-4 right-4 bg-slate-900/90 border border-slate-800/80 px-3 py-2 rounded-xl text-3xs font-mono space-y-1.5 z-10 pointer-events-none">
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">입사각:</span>
+                        <span id="hud-angle-in" class="text-rose-400 font-bold">45.0°</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">수평 반사율:</span>
+                        <span id="hud-perfect-match" class="text-emerald-400 font-bold">100% (매칭)</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 하단 간략 범례 안내 -->
+            <div class="mt-4 grid grid-cols-2 gap-3">
+                <div class="p-3 bg-slate-950 rounded-xl border border-slate-800/50">
+                    <span class="text-3xs font-bold text-rose-400 block mb-1">액정 평면 이미지</span>
+                    <p class="text-2xs text-slate-400 leading-relaxed">스마트폰 스크린 표면의 평면 이미지가 유도 광파를 발산하는 시작 포인트입니다.</p>
+                </div>
+                <div class="p-3 bg-slate-950 rounded-xl border border-slate-800/50">
+                    <span class="text-3xs font-bold text-cyan-400 block mb-1">피라미드 내부 허상점</span>
+                    <p class="text-2xs text-slate-400 leading-relaxed">굴절 각도를 만족한 빛의 연장선들이 모여, 실제 외부에 아무것도 없을지라도 피라미드 내부 한가운데에 완벽한 입체 사과를 만들어냅니다.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="border-t border-slate-900 bg-slate-950 py-5">
+        <div class="max-w-7xl mx-auto px-6 text-center text-xs text-slate-500">
+            <p>3D 사과 반사 가상 실험실 &middot; 뒤집힌 스마트 정밀 홀로그램 피라미드 시뮬레이션</p>
+            <p class="mt-1">&copy; 2026 Hologram Apple Reflection Physics Lab. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- 자바스크립트 엔진 -->
+    <script>
+        // 시뮬레이터 물리 변수
+        let scene, camera, renderer, container;
+        let simPyramid, raySourceLines = [], reflectedRayLines = [], virtualExtensionLines = [];
+        let pyramidAngleDeg = 45;
+        let iorIndex = 1.52;
+        let showRayTracing = true;
+
+        // 3D 사과 객체 (이제 공중에 맺히는 가상 사과 단 하나만 존재합니다)
+        let ghostApple;
+        // 스크린의 평면 발광원 링
+        let screenLightSource;
+
+        window.onload = function() {
+            // 3D 가상실험실 초기화 및 작동
+            initThreeDPhysics();
+            
+            // 리사이즈 핸들러
+            window.addEventListener('resize', onWindowResize, false);
+        };
+
+        // 3D 사과 형상 제작 함수 (Three.js 기본 지오메트리 활용)
+        function create3DApple(isGhost) {
+            const appleGroup = new THREE.Group();
+
+            // 1. 사과 바디 (약간 찌그러진 오동통한 구체)
+            const bodyGeo = new THREE.SphereGeometry(0.35, 18, 18);
+            const bodyMat = new THREE.MeshStandardMaterial({ 
+                color: 0x06b6d4, // 허상은 네온사이언 광택
+                roughness: 0.1,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.75
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.set(1.1, 0.95, 1.1);
+            appleGroup.add(body);
+
+            // 2. 꼭지 (갈색 꼬리 줄기)
+            const stemGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.15, 8);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+            const stem = new THREE.Mesh(stemGeo, stemMat);
+            stem.position.set(0.01, 0.38, 0);
+            stem.rotation.z = -0.2;
+            appleGroup.add(stem);
+
+            // 3. 잎사귀 (초록잎)
+            const leafGeo = new THREE.BoxGeometry(0.12, 0.02, 0.06);
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x10b981 });
+            const leaf = new THREE.Mesh(leafGeo, leafMat);
+            leaf.position.set(0.08, 0.40, 0);
+            leaf.rotation.z = 0.3;
+            appleGroup.add(leaf);
+
+            return appleGroup;
+        }
+
+        // 3D 물리 환경 이니셜라이즈
+        function initThreeDPhysics() {
+            container = document.getElementById('sim-canvas-box');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // 씬 구축
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020617); // 슬레이트 950 매칭
+
+            // 카메라 세팅
+            camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+            camera.position.set(0, 4.0, 8.5);
+            camera.lookAt(0, 0, 0);
+
+            // WebGL 렌더러
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(width, height);
+            container.appendChild(renderer.domElement);
+
+            // 입체 라이팅 광원
+            const ambLgt = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambLgt);
+
+            const ptLgt = new THREE.PointLight(0xffffff, 1.2);
+            ptLgt.position.set(5, 10, 5);
+            scene.add(ptLgt);
+
+            // 스마트폰 시각화 모델
+            const phoneGeo = new THREE.BoxGeometry(6.2, 0.15, 6.2);
+            const phoneMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 });
+            const simDevice = new THREE.Mesh(phoneGeo, phoneMat);
+            simDevice.position.y = -1.15;
+            scene.add(simDevice);
+
+            // 빛을 내보내는 발광 액정화면
+            const scrGeo = new THREE.PlaneGeometry(5.6, 5.6);
+            const scrMat = new THREE.MeshBasicMaterial({ color: 0x090d16, side: THREE.DoubleSide });
+            const simScr = new THREE.Mesh(scrGeo, scrMat);
+            simScr.rotation.x = -Math.PI / 2;
+            simScr.position.y = -1.07;
+            scene.add(simScr);
+
+            // [업데이트] 사과 대신 평면의 2D 발광 스팟을 액정 위에 배치
+            const lightRingGeo = new THREE.RingGeometry(0.18, 0.22, 16);
+            const lightRingMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide });
+            screenLightSource = new THREE.Mesh(lightRingGeo, lightRingMat);
+            screenLightSource.rotation.x = -Math.PI / 2;
+            screenLightSource.position.set(1.4, -1.06, 0);
+            scene.add(screenLightSource);
+
+            // 공중에 투영되어 피라미드 내부에만 맺히는 유일한 가상 홀로그램 사과 (왜곡 예정 대상)
+            ghostApple = create3DApple(true);
+            ghostApple.position.set(0, -0.1, 0); // 피라미드 뒤집힌 안쪽 깊이에 맞춰 위치 보정
+            scene.add(ghostApple);
+
+            // 광학 피라미드 투명 렌즈
+            createPyramidMesh();
+
+            // 반사 광학 추적 시스템 로드
+            updateOpticalRayTracing();
+
+            // 마우스 드래그를 이용한 카메라 궤도 제어기 연결
+            initSimulationDragControl();
+
+            // 상시 애니메이션 틱 개시
+            animateThreeD();
+        }
+
+        // 각도와 높이에 맞는 최적의 피라미드 형태 구축 및 허상 실시간 변형
+        function createPyramidMesh() {
+            if (simPyramid) scene.remove(simPyramid);
+
+            const radAngle = (pyramidAngleDeg * Math.PI) / 180;
+            const radius = 2.4; 
+            const height = radius * Math.tan(radAngle);
+
+            // 좁은 꼭짓점이 아래로 내려가는 역원뿔대 형상화
+            const pyrGeo = new THREE.ConeGeometry(radius, height, 4, 1, true);
+            const pyrMat = new THREE.MeshPhysicalMaterial({
+                color: 0x3b82f6,
+                transparent: true,
+                opacity: 0.28,
+                roughness: 0.05,
+                metalness: 0.1,
+                transmission: 0.85, 
+                ior: iorIndex,
+                side: THREE.DoubleSide
+            });
+
+            simPyramid = new THREE.Mesh(pyrGeo, pyrMat);
+            
+            // [중요] 피라미드를 거꾸로 뒤집기 위해 x축 방향으로 180도 회전 시킵니다 (Math.PI)
+            simPyramid.rotation.set(Math.PI, Math.PI / 4, 0);
+
+            // 꼭짓점 바닥 높이 매치
+            simPyramid.position.y = -1.07 + (height / 2);
+            scene.add(simPyramid);
+
+            // 피라미드 각도가 변형될 때 공중의 사과가 찌그러지는 가상 물리 시뮬레이션 적용
+            if (ghostApple) {
+                // 45도에서 각도가 벗어날수록 가로축(X/Z) 압축 및 세로축(Y) 비이상적 팽창/수축 발생
+                const distortionY = 1.0 + (pyramidAngleDeg - 45) * 0.045;
+                const distortionX = 1.0 - Math.abs(pyramidAngleDeg - 45) * 0.018;
+                
+                ghostApple.scale.set(distortionX, Math.max(0.15, distortionY), distortionX);
+
+                // 사과가 피라미드 완벽한 "안쪽" 정중앙에 고정되도록 y좌표 굴절 수식 보정
+                ghostApple.position.y = -0.15 + (pyramidAngleDeg - 45) * 0.03;
+
+                // 광축 이탈에 의한 선명도 저하 (투명도 조절)
+                const opacityVal = Math.max(0.15, 0.7 - Math.abs(pyramidAngleDeg - 45) * 0.025);
+                ghostApple.children.forEach(part => {
+                    part.material.opacity = opacityVal;
+                });
+
+                // 대시보드 데이터 수치 피드백 갱신
+                const appleStatus = document.getElementById('apple-state-status');
+                const appleStateX = document.getElementById('apple-state-x');
+                const appleStateY = document.getElementById('apple-state-y');
+
+                appleStateX.innerText = distortionX.toFixed(2);
+                appleStateY.innerText = Math.max(0.15, distortionY).toFixed(2);
+
+                if (pyramidAngleDeg === 45) {
+                    appleStatus.innerText = "피라미드 내부 중앙 정렬 (최적)";
+                    appleStatus.className = "text-emerald-400 font-extrabold text-sm";
+                } else if (pyramidAngleDeg < 45) {
+                    appleStatus.innerText = `안쪽 찌그러짐 (입사각 오차 ${Math.abs(pyramidAngleDeg - 45) * 2}%)`;
+                    appleStatus.className = "text-amber-400 font-bold text-xs";
+                } else {
+                    appleStatus.innerText = `안쪽 세로 신장 (상왜곡 발생 ${Math.abs(pyramidAngleDeg - 45) * 2}%)`;
+                    appleStatus.className = "text-rose-400 font-bold text-xs";
+                }
+            }
+        }
+
+        // 실시간 광학 광선 추적선 변경 처리
+        function updateOpticalRayTracing() {
+            raySourceLines.forEach(line => scene.remove(line));
+            reflectedRayLines.forEach(line => scene.remove(line));
+            virtualExtensionLines.forEach(line => scene.remove(line));
+            raySourceLines = [];
+            reflectedRayLines = [];
+            virtualExtensionLines = [];
+
+            if (!showRayTracing) return;
+
+            const radAngle = (pyramidAngleDeg * Math.PI) / 180;
+            // 거꾸로 뒤집힌 경사면(`\`)에서의 물리적 반사각 산출
+            const outboundAngleRad = (Math.PI / 2) - 2 * radAngle;
+            const exitDistance = 3.5; 
+
+            // 액정위 평면 이미지 링 위치에서 올라가는 대표 광선
+            const src = { start: [1.4, -1.07, 0], pivot: [1.4, -1.07 + 1.4 * Math.tan(radAngle), 0], dir: [1, 0] };
+
+            const srcMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, linewidth: 3 }); // 입사광: 로즈레드
+            const refMat = new THREE.LineBasicMaterial({ color: 0x06b6d4, linewidth: 3 }); // 반사광: 네온사이언
+            const virtMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 1.5 }); // 내부 연장선: 연한 하얀색 점선대체
+
+            // 1. 위로 올라가는 입사 광선
+            const sourcePoints = [
+                new THREE.Vector3(src.start[0], src.start[1], src.start[2]),
+                new THREE.Vector3(src.pivot[0], src.pivot[1], src.pivot[2])
+            ];
+            const srcGeo = new THREE.BufferGeometry().setFromPoints(sourcePoints);
+            const srcLine = new THREE.Line(srcGeo, srcMat);
+            scene.add(srcLine);
+            raySourceLines.push(srcLine);
+
+            // 2. 뒤집힌 피라미드 면을 맞고 공중(우리 눈)으로 튕겨나가는 반사 광선
+            const cosX = Math.cos(outboundAngleRad) * src.dir[0];
+            const sinY = Math.sin(outboundAngleRad);
+            const cosZ = Math.cos(outboundAngleRad) * src.dir[1];
+
+            const destPoint = new THREE.Vector3(
+                src.pivot[0] + cosX * exitDistance,
+                src.pivot[1] + sinY * exitDistance,
+                src.pivot[2] + cosZ * exitDistance
+            );
+
+            const refPoints = [
+                new THREE.Vector3(src.pivot[0], src.pivot[1], src.pivot[2]),
+                destPoint
+            ];
+            const refGeo = new THREE.BufferGeometry().setFromPoints(refPoints);
+            const refLine = new THREE.Line(refGeo, refMat);
+            scene.add(refLine);
+            reflectedRayLines.push(refLine);
+
+            // 3. 반사점(Pivot)에서 피라미드 "내부 중앙"의 사과 허상지점으로 깊숙이 뻗어가는 착시 연장선
+            const virtPoints = [
+                new THREE.Vector3(src.pivot[0], src.pivot[1], src.pivot[2]),
+                new THREE.Vector3(0, ghostApple ? ghostApple.position.y : -0.15, 0)
+            ];
+            const virtGeo = new THREE.BufferGeometry().setFromPoints(virtPoints);
+            const virtLine = new THREE.LineSegments(virtGeo, virtMat);
+            scene.add(virtLine);
+            virtualExtensionLines.push(virtLine);
+
+            // 상단 HUD 텍스트 데이터 실시간 갱신
+            const inAngleText = document.getElementById('hud-angle-in');
+            const perfectMatchText = document.getElementById('hud-perfect-match');
+
+            inAngleText.innerText = pyramidAngleDeg.toFixed(1) + '°';
+
+            if (pyramidAngleDeg === 45) {
+                perfectMatchText.innerText = "100% (완벽 수평 반사)";
+                perfectMatchText.className = "text-emerald-400 font-bold";
+            } else {
+                const loss = Math.abs(pyramidAngleDeg - 45) * 2;
+                perfectMatchText.innerText = `${(100 - loss).toFixed(0)}% (수평각 오차 발생)`;
+                perfectMatchText.className = "text-amber-400 font-bold";
+            }
+        }
+
+        // 제어용 슬라이더 연동 핸들러
+        function changePyramidAngle(val) {
+            pyramidAngleDeg = parseInt(val);
+            document.getElementById('control-angle-val').innerText = val + '°';
+            createPyramidMesh();
+            updateOpticalRayTracing();
+        }
+
+        function changePyramidIor(val) {
+            iorIndex = parseFloat(val);
+            document.getElementById('control-ior-val').innerText = iorIndex.toFixed(2);
+            createPyramidMesh();
+        }
+
+        // 광선 가시성 제어
+        function toggleRays(state) {
+            showRayTracing = state;
+            updateOpticalRayTracing();
+        }
+
+        // 마우스 및 터치를 통한 카메라 제어 알고리즘
+        function initSimulationDragControl() {
+            let isDragging = false;
+            let prevPos = { x: 0, y: 0 };
+            let theta = Math.PI / 4.5;
+            let phi = Math.PI / 4.5;
+            const dist = 8.5;
+
+            const box = document.getElementById('sim-canvas-box');
+
+            function start(x, y) {
+                isDragging = true;
+                prevPos = { x, y };
+            }
+
+            function move(x, y) {
+                if (!isDragging) return;
+                const dx = x - prevPos.x;
+                const dy = y - prevPos.y;
+
+                phi -= dx * 0.007;
+                theta -= dy * 0.007;
+                // 땅 바닥 시야 제한
+                theta = Math.max(0.05, Math.min(Math.PI / 2.1, theta)); 
+
+                camera.position.x = dist * Math.sin(theta) * Math.sin(phi);
+                camera.position.y = dist * Math.cos(theta);
+                camera.position.z = dist * Math.sin(theta) * Math.cos(phi);
+                camera.lookAt(0, 0, 0);
+
+                prevPos = { x, y };
+            }
+
+            function stop() {
+                isDragging = false;
+            }
+
+            box.addEventListener('mousedown', (e) => start(e.clientX, e.clientY));
+            box.addEventListener('mousemove', (e) => move(e.clientX, e.clientY));
+            window.addEventListener('mouseup', stop);
+
+            // 모바일 터치 장비 제어 수용
+            box.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            box.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            box.addEventListener('touchend', stop);
+        }
+
+        // 가상 렌더 루프
+        let rotAngle = 0;
+        function animateThreeD() {
+            requestAnimationFrame(animateThreeD);
+            
+            // 사과를 부드럽게 자체 회전 시킵니다
+            if (ghostApple) {
+                rotAngle += 0.008;
+                ghostApple.rotation.y = rotAngle;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // 반응형 레이아웃 뷰포트 보정
+        function onWindowResize() {
+            if (container && renderer) {
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+                camera.aspect = width / height;
+                camera.updateProjectionMatrix();
+                renderer.setSize(width, height);
+            }
+        }
+    </script>
+</body>
+</html>
